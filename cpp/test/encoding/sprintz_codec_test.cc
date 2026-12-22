@@ -2161,8 +2161,9 @@ T SchemeValue(std::mt19937_64& rng, T prev, std::true_type) {
     }
 }
 
-// Both predictors over many blocks and a short tail, read one block at a time
-// and in batches: the reconstruction must reproduce every input bit pattern.
+// Both predictors over many blocks and a short tail, read value by value
+// (scalar path) and in capacity-5 batches (batch path): each reconstruction
+// must reproduce every input bit pattern.
 template <typename T>
 void CheckSchemeRoundTrip() {
     for (const char* method : {"fire", "delta"}) {
@@ -2189,8 +2190,9 @@ void CheckSchemeRoundTrip() {
         typename SprintzTypes<T>::Decoder exact_decoder;
         exact_decoder.set_predict_method(method);
         std::vector<T> exact(values.size());
-        ASSERT_EQ(E_OK, ReadExact(exact_decoder, exact.data(),
-                                  static_cast<int>(exact.size()), exact_in));
+        for (size_t i = 0; i < exact.size(); ++i) {
+            ASSERT_EQ(E_OK, ReadOne(exact_decoder, exact[i], exact_in));
+        }
 
         typename SprintzTypes<T>::Decoder batch_decoder;
         batch_decoder.set_predict_method(method);
@@ -2208,7 +2210,7 @@ void CheckSchemeRoundTrip() {
 
         ASSERT_EQ(values.size(), batch.size());
         for (size_t i = 0; i < values.size(); ++i) {
-            ExpectSameBits(values[i], exact[i], "block read");
+            ExpectSameBits(values[i], exact[i], "scalar read");
             ExpectSameBits(values[i], batch[i], "batch read");
         }
     }
